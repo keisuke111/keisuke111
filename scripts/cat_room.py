@@ -72,9 +72,9 @@ GROOM1 = [
     '.kgkkgk.......',
     '.kggggk.......',
     'kgkgpggk......',
-    'nwwwwdgk......',
-    'kwwwwggk......',
-    '.kgwwggkk.....',
+    'nkkkgdgk......',
+    'kwwwkggk......',
+    '.kkkgkggkk....',
     '.kwwggdggk....',
     '.kwwgpddggk...',
     '.kwgggddggk...',
@@ -88,10 +88,10 @@ GROOM2 = [
     '..k..k........',
     '.kgkkgk.......',
     '.kggggk.......',
-    'kgkwwggk......',
-    'nwwwwdgk......',
-    'kwwgwggk......',
-    '.kwgwggkk.....',
+    'kkkkpggk......',
+    'kwwwkdgk......',
+    'nkkgkggk......',
+    '.kwkgkggkk....',
     '.kwwggdggk....',
     '.kwwgpddggk...',
     '.kwgggddggk...',
@@ -115,15 +115,16 @@ LOUNGE = [
 ]
 
 BELLY = [
-    '.....ww..ww.......',
-    '....kwnk.kwnk.....',
-    '.k..kgk...kgk.....',
-    'kgk.kgkkkkkgk.....',
-    'kggkgwwwwwwwgkk...',
-    'kgkkpwwwwwwwggdk..',
-    'kpwnwwwwwwggggddk.',
-    '.kwwkgggggggkkdddk',
-    '..kk.kkkkkkk..kkk.',
+    '.........ww..ww...',
+    '........kwnkkwnk..',
+    '..k..k..kgk..kgk..',
+    '.kgkkgk.kgkkkkgk..',
+    '.kggggkkgwwwwwwgk.',
+    'kggpgggkwwwwwwwggk',
+    'kkkggkkkwwwwwwggdk',
+    'kpwwnwwkggggggkddk',
+    '.kwwwwk.kkkkkkkkk.',
+    '..kkkk............',
 ]
 
 EAT = [
@@ -183,31 +184,29 @@ WALK2 = [
 ]
 
 PLAY1 = [
-    '..............kk.',
-    '.............kdgk',
-    '..k..k.......kgk.',
-    '.kgkkgkkkkk..kgk.',
-    '.kggggkggdgkkgk..',
-    'kgegpggpddggggk..',
-    'nwwggdgppgddggk..',
-    'kwwwgggkggggdgk..',
-    '.kwwwkkwwkkkwwk..',
-    'rrwwkk..k....k...',
-    'rorr.............',
+    '....................kk.',
+    '...................kdgk',
+    '........k..k.......kgk.',
+    '.......kgkkgkkkkk..kgk.',
+    '.......kggggkggdgkkgk..',
+    '......kgegpggpddggggk..',
+    '.kk...nwwggdgppgddggk..',
+    'krok.kkkwwgggkggggdgk..',
+    'korkkwwgwwwkkwwkkkwwk..',
+    '.kk..kkkkkk...k....k...',
 ]
 
 PLAY2 = [
-    '..............kk.',
-    '.............kdgk',
-    '..k..k.......kgk.',
-    '.kgkkgkkkkk..kgk.',
-    '.kggggkggdgkkgk..',
-    'kgegpggpddggggk..',
-    'nwwggdgppgddggk..',
-    'wwwwgggkggggdgk..',
-    'wwkwwkkwwkkkwwk..',
-    '..rrk...k....k...',
-    '.rorr............',
+    '....................kk.',
+    '...................kdgk',
+    '........k..k.......kgk.',
+    '.......kgkkgkkkkk..kgk.',
+    '.......kggggkggdgkkgk..',
+    '...kk.kgegpggpddggggk..',
+    '.kkkwwkwwggdgppgddggk..',
+    'korkkkgkwwgggkggggdgk..',
+    'krok...kwwwkkwwkkkwwk..',
+    '.kk.....kkk...k....k...',
 ]
 
 HEAD = [
@@ -227,7 +226,9 @@ CSS = """text{font-family:ui-monospace,SFMono-Regular,monospace;fill:#fff}
 @keyframes a{50%{opacity:0}}@keyframes b{50%{opacity:1}}
 .s{animation:s 9s steps(90) infinite}@keyframes s{from{transform:translate(0,20px)}to{transform:translate(0,112px)}}
 .z{opacity:0;animation:z 3.6s steps(6) infinite}@keyframes z{0%{opacity:1}90%{opacity:1;transform:translate(6px,-9px)}100%{opacity:0}}.f1.q,.f2.q{animation-duration:.8s}
-.stroll{animation:st 6s linear infinite alternate}@keyframes st{from{transform:translate(18px,0)}to{transform:translate(-22px,0)}}"""
+.stroll{animation:st 6s linear infinite}@keyframes st{0%,100%{transform:translate(14px,0)}50%{transform:translate(-22px,0)}}
+.to-left{animation:tl 6s steps(1) infinite}@keyframes tl{50%{opacity:0}}
+.to-right{opacity:0;animation:tr 6s steps(1) infinite}@keyframes tr{50%{opacity:1}}"""
 
 def new(w=48,h=40): im=Image.new("RGBA",(w,h)); return im,ImageDraw.Draw(im)
 
@@ -333,6 +334,7 @@ def furniture(day):
 def activities():
     """猫の過ごし方の一覧。気分ごとに分ける。"""
     x, y = at(82, 46, 8, 8, 7)
+    y += 2
     head, _, _ = spr(HEAD)
     return {
         "寝る": {
@@ -350,7 +352,8 @@ def activities():
             "タワー": put(SIT, SIT, 15, 15, 33, flip=True),
             "窓辺": put(BACK, BACK, 5, 50, 14),
             "毛糸": put(PLAY1, PLAY2, 44, 66, 0, " q"),
-            "おさんぽ": f'<g class="stroll">{put(WALK1, WALK2, 52, 68, 0, " q")}</g>',
+            "おさんぽ": f'<g class="stroll"><g class="to-left">{put(WALK1, WALK2, 52, 68, 0, " q")}</g>'
+                       f'<g class="to-right">{put(WALK1, WALK2, 52, 68, 0, " q", flip=True)}</g></g>',
         },
     }
 
