@@ -1,10 +1,12 @@
 """プロフィール用の猫の部屋 cat-room.svg を描き直す。
 
-直近 7 日のコントリビューション数で猫の過ごし方が、日本時間で昼夜が変わる。
+猫の過ごし方はランダムで、昨日と今日のコントリビューション数が多いほど活発になりやすい。
+昼夜は日本時間で変わる。
 手元で試すとき: CONTRIBUTIONS=12 HOUR=21 python3 scripts/cat_room.py
 """
 import json
 import os
+import random
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -328,16 +330,48 @@ def furniture(day):
     box(d,24,40,76,84,0,3,"#c9a06a","#9c7848","#856438")
     return im
 
-def acts(level):
-    if level==0: return [put(SLEEP,breathe(SLEEP,6),64,17,22)+zzz(56,17,32),
-                         put(BELLY,breathe(BELLY,5),50,56,0)+zzz(44,56,10),
-                         put(SLEEP,breathe(SLEEP,6),17,47,2,flip=True)+zzz(20,44,12)]
-    if level==1:
-        x,y=at(82,46,8,8,7); s,_,_=spr(HEAD)
-        return [put(LOUNGE,breathe(LOUNGE,6),50,56,0), put(GROOM1,GROOM2,46,60,0," q"),
-                put(EAT,EAT2,70,74,0," q",flip=False), f'<g transform="translate({x} {y})">{s}</g>']
-    return [put(SIT,SIT,15,15,33,flip=True), put(BACK,BACK,5,50,14),
-            put(PLAY1,PLAY2,44,66,0," q"), f'<g class="stroll">{put(WALK1,WALK2,52,68,0," q")}</g>']
+def activities():
+    """猫の過ごし方の一覧。気分ごとに分ける。"""
+    x, y = at(82, 46, 8, 8, 7)
+    head, _, _ = spr(HEAD)
+    return {
+        "寝る": {
+            "机の上": put(SLEEP, breathe(SLEEP, 6), 64, 17, 22) + zzz(56, 17, 32),
+            "へそ天": put(BELLY, breathe(BELLY, 5), 50, 56, 0) + zzz(44, 56, 10),
+            "ベッド": put(SLEEP, breathe(SLEEP, 6), 17, 47, 2, flip=True) + zzz(20, 44, 12),
+        },
+        "くつろぐ": {
+            "ラグ": put(LOUNGE, breathe(LOUNGE, 6), 50, 56, 0),
+            "顔を洗う": put(GROOM1, GROOM2, 46, 60, 0, " q"),
+            "ごはん": put(EAT, EAT2, 70, 74, 0, " q"),
+            "箱": f'<g transform="translate({x} {y})">{head}</g>',
+        },
+        "遊ぶ": {
+            "タワー": put(SIT, SIT, 15, 15, 33, flip=True),
+            "窓辺": put(BACK, BACK, 5, 50, 14),
+            "毛糸": put(PLAY1, PLAY2, 44, 66, 0, " q"),
+            "おさんぽ": f'<g class="stroll">{put(WALK1, WALK2, 52, 68, 0, " q")}</g>',
+        },
+    }
+
+
+# 件数ごとの、気分の出やすさ（寝る, くつろぐ, 遊ぶ）
+WEIGHTS = [(70, 20, 10), (25, 50, 25), (10, 30, 60)]
+
+
+def acts(level, count=4):
+    """件数に応じた出やすさで、重複なく count 個選ぶ。"""
+    pool = {mood: list(items.items()) for mood, items in activities().items()}
+    weight = dict(zip(pool, WEIGHTS[level]))
+    chosen = []
+    for _ in range(count):
+        moods = [m for m in pool if pool[m]]
+        mood = random.choices(moods, [weight[m] for m in moods])[0]
+        name, drawing = pool[mood].pop(random.randrange(len(pool[mood])))
+        print(f"{mood}: {name}")
+        chosen.append(drawing)
+    return chosen
+
 
 def svg_of(level,day,sec=6):
     a=acts(level); n=len(a)
@@ -351,10 +385,14 @@ def svg_of(level,day,sec=6):
             f'<rect width="804" height="600" fill="{"#bfe0f0" if day else "#1c1a2e"}"/><g transform="scale(6)" shape-rendering="crispEdges">{body}</g></svg>')
 
 def contributions(login, token):
-    now = datetime.now(timezone.utc)
+    """昨日と今日（日本時間の日付）のコントリビューション数を返す。"""
+    jst = timezone(timedelta(hours=9))
+    now = datetime.now(jst)
+    days = {(now - timedelta(days=n)).date().isoformat() for n in (0, 1)}
     query = """query($login:String!,$from:DateTime!,$to:DateTime!){
-      user(login:$login){contributionsCollection(from:$from,to:$to){contributionCalendar{totalContributions}}}}"""
-    variables = {"login": login, "from": (now - timedelta(days=7)).isoformat(), "to": now.isoformat()}
+      user(login:$login){contributionsCollection(from:$from,to:$to){contributionCalendar{
+        weeks{contributionDays{date contributionCount}}}}}}"""
+    variables = {"login": login, "from": (now - timedelta(days=3)).isoformat(), "to": now.isoformat()}
     request = urllib.request.Request(
         "https://api.github.com/graphql",
         data=json.dumps({"query": query, "variables": variables}).encode(),
@@ -363,7 +401,8 @@ def contributions(login, token):
     with urllib.request.urlopen(request, timeout=30) as response:
         body = json.load(response)
     # 取得に失敗したら例外で止めて、前の画像を残す
-    return body["data"]["user"]["contributionsCollection"]["contributionCalendar"]["totalContributions"]
+    weeks = body["data"]["user"]["contributionsCollection"]["contributionCalendar"]["weeks"]
+    return sum(d["contributionCount"] for w in weeks for d in w["contributionDays"] if d["date"] in days)
 
 
 def main():
@@ -371,7 +410,7 @@ def main():
     count = int(count) if count else contributions(os.environ["GITHUB_REPOSITORY_OWNER"], os.environ["GITHUB_TOKEN"])
     hour = os.environ.get("HOUR")
     hour = int(hour) if hour else datetime.now(timezone(timedelta(hours=9))).hour
-    level = 0 if count == 0 else 1 if count < 10 else 2
+    level = 0 if count == 0 else 1 if count < 8 else 2
     Path("cat-room.svg").write_text(svg_of(level, 6 <= hour < 18))
     print(f"contributions={count} level={level} hour={hour}")
 
