@@ -1,0 +1,30 @@
+name: 猫の部屋を描き直す
+
+on:
+  schedule:
+    # 日本時間の 6:07 と 18:07
+    - cron: "7 21,9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install pillow
+      - run: python scripts/cat_room.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: 変化があれば保存する
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cat-room.svg
+          git diff --cached --quiet || git commit -m "🐈 meow"
+          git push
